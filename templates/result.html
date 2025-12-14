@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}Hasil - Rekomendasi Jurusan{% endblock %}
+
+{% block content %}
+<div class="result-header">
+    <h1>PROFIL RIASEC KAMU</h1>
+    <div class="riasec-badge">{{ student_profile }}</div>
+    <p style="margin-top: 2rem; font-size: 1.25rem; font-weight: 700;">
+        Berdasarkan jawaban kamu, berikut adalah 3 jurusan yang paling cocok dengan kepribadian dan minatmu!
+    </p>
+</div>
+
+<div class="recommendation-list" style="max-width: 900px; margin: 0 auto;">
+    {% for item in top_3 %}
+    <div class="major-card">
+        <div class="major-rank">#{{ loop.index }}</div>
+        <div class="major-content">
+            <h3>{{ item.major }}</h3>
+            <div class="match-score">
+                <i class="fas fa-star"></i> KECOCOKAN: {{ item.matching_score }}/10
+            </div>
+            <p style="margin-bottom: 1rem; font-weight: 700;">
+                KODE: <span style="background: #2C241B; color: white; padding: 2px 6px;">{{ item.riasec_code }}</span>
+            </p>
+            <p>{{ item.explanation }}</p>
+            
+            <button class="btn btn-secondary btn-sm" onclick="toggleDetails('details-{{ loop.index }}')" style="margin-top: 1rem; font-size: 0.8rem; padding: 0.5rem 1rem;">
+                <i class="fas fa-calculator"></i> LIHAT DETAIL PERHITUNGAN
+            </button>
+
+            <div id="details-{{ loop.index }}" style="display: none; margin-top: 1.5rem; text-align: left; background: #FAFAF8; padding: 1rem; border: 2px solid #2C241B;">
+                <h4 style="font-size: 1rem; margin-bottom: 0.5rem;">LOGIKA FORWARD CHAINING (COSINE SIMILARITY)</h4>
+                <p style="font-size: 0.85rem; margin-bottom: 1rem;">
+                    Sistem membandingkan profil RIASEC kamu dengan profil ideal jurusan ini menggunakan metode <strong>Cosine Similarity</strong>. Semakin mirip pola skornya, semakin tinggi kecocokannya.
+                </p>
+                
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; font-family: 'Space Grotesk', sans-serif;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid #2C241B;">
+                            <th style="text-align: left; padding: 0.5rem;">TIPE</th>
+                            <th style="text-align: center; padding: 0.5rem;">SKOR KAMU</th>
+                            <th style="text-align: center; padding: 0.5rem;">PROFIL JURUSAN</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for type in ['R', 'I', 'A', 'S', 'E', 'C'] %}
+                        <tr style="border-bottom: 1px solid #ddd;">
+                            <td style="padding: 0.5rem; font-weight: 700;">{{ type }}</td>
+                            <td style="text-align: center; padding: 0.5rem;">{{ student_scores[type] }}</td>
+                            <td style="text-align: center; padding: 0.5rem;">{{ item.profil_detail[type] }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="result-header" style="margin-top: 3rem; background: #E8F0FE; border-color: #4285F4;">
+    <h2 style="color: #1967D2; margin-bottom: 1rem;">LIHAT REKOMENDASI OLEH LLM</h2>
+    <p style="margin-bottom: 1.5rem;">
+        Model: llama-3.3-70b-versatile
+    </p>
+    
+    <div id="ai-section-content" style="text-align: center;">
+        <button id="btn-analyze-ai" class="btn btn-primary" style="background: #1967D2; border: none; padding: 1rem 2rem; font-size: 1.1rem;">
+            <i class="fas fa-robot"></i> ANALISIS DENGAN AI
+        </button>
+        <div id="ai-loading" style="display: none; margin-top: 1rem;">
+            <i class="fas fa-spinner fa-spin fa-2x" style="color: #1967D2;"></i>
+            <p style="margin-top: 0.5rem; color: #555;">Sedang menganalisis profilmu...</p>
+        </div>
+    </div>
+
+    <div id="ai-results" style="display: none; margin-top: 2rem;">
+
+
+        <div class="recommendation-list" id="ai-recommendations-list" style="max-width: 900px; margin: 0 auto;">
+
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('btn-analyze-ai').addEventListener('click', function() {
+    const btn = this;
+    const loading = document.getElementById('ai-loading');
+    const resultsDiv = document.getElementById('ai-results');
+    const recList = document.getElementById('ai-recommendations-list');
+
+    btn.style.display = 'none';
+    loading.style.display = 'block';
+
+    fetch('/analyze_ai', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        loading.style.display = 'none';
+        
+        if (data.error) {
+            alert('Error: ' + data.error);
+            btn.style.display = 'inline-block';
+            return;
+        }
+
+
+
+        recList.innerHTML = '';
+        data.recommendations.forEach((item, index) => {
+            const card = document.createElement('div');
+            card.className = 'major-card';
+            card.style.borderColor = '#4285F4';
+            card.style.boxShadow = '6px 6px 0 #4285F4';
+            
+            // Generate rows for the table
+            let tableRows = '';
+            const types = ['R', 'I', 'A', 'S', 'E', 'C'];
+            types.forEach(type => {
+                tableRows += `
+                    <tr style="border-bottom: 1px solid #ddd;">
+                        <td style="padding: 0.5rem; font-weight: 700;">${type}</td>
+                        <td style="text-align: center; padding: 0.5rem;">${data.student_scores[type]}</td>
+                        <td style="text-align: center; padding: 0.5rem;">${item.profil_detail[type]}</td>
+                    </tr>
+                `;
+            });
+            
+            card.innerHTML = `
+                <div class="major-rank" style="border-color: #4285F4; color: #4285F4;">#${index + 1}</div>
+                <div class="major-content">
+                    <h3 style="background: #4285F4; border-color: #1967D2;">${item.major}</h3>
+                    <div class="match-score" style="background: #1967D2; border-color: #4285F4; box-shadow: 3px 3px 0 #4285F4;">
+                        <i class="fas fa-star"></i> KECOCOKAN: ${item.matching_score}/10
+                    </div>
+                    <p style="margin-bottom: 1rem; font-weight: 700;">
+                        KODE: <span style="background: #2C241B; color: white; padding: 2px 6px;">${item.riasec_code}</span>
+                    </p>
+                    <p>${item.reasoning}</p>
+                    
+                    <button class="btn btn-secondary btn-sm" onclick="toggleDetails('ai-details-${index}')" style="margin-top: 1rem; font-size: 0.8rem; padding: 0.5rem 1rem; background: #4285F4; border-color: #1967D2;">
+                        <i class="fas fa-calculator"></i> LIHAT DETAIL PERHITUNGAN
+                    </button>
+
+                    <div id="ai-details-${index}" style="display: none; margin-top: 1.5rem; text-align: left; background: #FAFAF8; padding: 1rem; border: 2px solid #4285F4;">
+                        <h4 style="font-size: 1rem; margin-bottom: 0.5rem; color: #1967D2;">LOGIKA Similarity (LLM Match)</h4>
+                        <p style="font-size: 0.85rem; margin-bottom: 1rem;">
+                            Perbandingan skor RIASEC kamu dengan profil jurusan yang direkomendasikan AI ini.
+                        </p>
+                        
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; font-family: 'Space Grotesk', sans-serif;">
+                            <thead>
+                                <tr style="border-bottom: 2px solid #4285F4;">
+                                    <th style="text-align: left; padding: 0.5rem;">TIPE</th>
+                                    <th style="text-align: center; padding: 0.5rem;">SKOR KAMU</th>
+                                    <th style="text-align: center; padding: 0.5rem;">PROFIL JURUSAN</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${tableRows}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            recList.appendChild(card);
+        });
+
+        resultsDiv.style.display = 'block';
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        loading.style.display = 'none';
+        btn.style.display = 'inline-block';
+        alert('Gagal mengambil analisis AI. Silakan coba lagi.');
+    });
+});
+</script>
+
+<div style="text-align: center; margin-top: 4rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+    <a href="{{ url_for('index') }}" class="btn btn-secondary">
+        <i class="fas fa-home"></i> KEMBALI KE BERANDA
+    </a>
+    <a href="{{ url_for('quiz') }}" class="btn btn-primary">
+        <i class="fas fa-redo"></i> ULANGI TES
+    </a>
+</div>
+
+<script>
+    function toggleDetails(id) {
+        var x = document.getElementById(id);
+        if (x.style.display === "none") {
+            x.style.display = "block";
+        } else {
+            x.style.display = "none";
+        }
+    }
+</script>
+{% endblock %}
